@@ -86,6 +86,9 @@ class HttpDownloader {
     std::vector<Header> headers;
     int* statusOut = nullptr;
     bool captureErrorBody = false;
+    // 0 keeps the shared 60s client timeout. Callers with a short UI budget
+    // (the Home Assistant panel) pass their own limit.
+    int timeoutMs = 0;
   };
 
   static bool fetchUrl(const std::string& url, const DataCallback& onData, const FetchOptions& options);
@@ -97,6 +100,15 @@ class HttpDownloader {
    */
   static bool postForm(const std::string& url, const std::string& formBody, std::string& outResponse,
                        int* statusOut = nullptr);
+
+  /**
+   * POST an application/json body and collect the response (any status) into
+   * outResponse, capped at a few KB. `bearer`, when non-empty, sends
+   * "Authorization: Bearer <token>" and is never logged. Returns true when
+   * the response status is 2xx. timeoutMs <= 0 keeps the shared 60s timeout.
+   */
+  static bool postJson(const std::string& url, const std::string& jsonBody, const std::string& bearer,
+                       std::string& outResponse, int* statusOut = nullptr, int timeoutMs = 0);
 
   /**
    * Download a file to the SD card with optional credentials. `headers` are

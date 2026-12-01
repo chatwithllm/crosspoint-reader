@@ -127,6 +127,7 @@ bool HttpDownloader::fetchUrl(const std::string& url, const DataCallback& onData
       break;
     }
     applyCommonClientSetup(http);
+    if (options.timeoutMs > 0) http.setTimeout(static_cast<uint32_t>(options.timeoutMs));
     // Credentials belong to the starting origin only: a redirect to another
     // origin (a CDN) must not receive them.
     if (freeink::fetchOrigin(current) == startOrigin) {
@@ -178,6 +179,33 @@ bool HttpDownloader::postForm(const std::string& url, const std::string& formBod
   http.addHeader("Content-Type", "application/x-www-form-urlencoded");
   LOG_DBG("HTTP", "wolfSSL POST: %s", url.c_str());
   const int status = http.sendRequest("POST", reinterpret_cast<const uint8_t*>(formBody.data()), formBody.size(),
+                                      [&outResponse](const uint8_t* data, size_t len) {
+                                        const size_t room =
+                                            MAX_RESPONSE_BYTES - std::min(outResponse.size(), MAX_RESPONSE_BYTES);
+                                        outResponse.append(reinterpret_cast<const char*>(data), std::min(len, room));
+                                        return true;
+                                      });
+  if (statusOut) *statusOut = status > 0 ? status : 0;
+  return status >= 200 && status < 300;
+}
+
+bool HttpDownloader::postJson(const std::string& url, const std::string& jsonBody, const std::string& bearer,
+                              std::string& outResponse, int* statusOut, const int timeoutMs) {
+  WifiPowerSaveGuard psGuard;
+  outResponse.clear();
+  freeink::SecureHttpClient http;
+  if (!http.begin(url)) {
+    LOG_ERR("HTTP", "bad URL: %s", url.c_str());
+    if (statusOut) *statusOut = 0;
+    return false;
+  }
+  applyCommonClientSetup(http);
+  if (timeoutMs > 0) http.setTimeout(static_cast<uint32_t>(timeoutMs));
+  http.addHeader("Content-Type", "application/json");
+  // Bearer is a credential. Log the URL only.
+  if (!bearer.empty()) http.addHeader("Authorization", "Bearer " + bearer);
+  LOG_DBG("HTTP", "wolfSSL POST JSON: %s", url.c_str());
+  const int status = http.sendRequest("POST", reinterpret_cast<const uint8_t*>(jsonBody.data()), jsonBody.size(),
                                       [&outResponse](const uint8_t* data, size_t len) {
                                         const size_t room =
                                             MAX_RESPONSE_BYTES - std::min(outResponse.size(), MAX_RESPONSE_BYTES);

@@ -1,0 +1,9 @@
+{
+  "base_url": "http://homeassistant.local:8123",
+  "token": "replace-with-long-lived-access-token",
+  "dimmer_entity": "light.study_room_dimmer",
+  "blinds_entity": "cover.study_blinds",
+  "evening_entity": "input_boolean.evening_lights_automation",
+  "water_flow_entity": "sensor.waterflowrate_water_flow",
+  "water_daily_entity": "sensor.total_water_consumption_daily"
+}
